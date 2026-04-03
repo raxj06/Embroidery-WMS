@@ -1,0 +1,168 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: items
+    // Fields: name (string), category (string), unit (string), currentStock (number), purchaseCost (number), sellingPrice (number), minStockAlert (number), lastUpdated (timestamp)
+    //
+    // Collection: customers
+    // Fields: name (string), phone (string), address (string), gstin (string), creditLimit (number), creditPeriod (number), totalOutstanding (number)
+    //
+    // Collection: invoices
+    // Fields: invoiceNumber (string), date (timestamp), customerId (string), customerName (string), items (array of objects), gstEnabled (bool), gstType (string), subtotal (number), totalGst (number), totalAmount (number), amountPaid (number), status (string), paymentType (string)
+    //
+    // Collection: payments
+    // Fields: customerId (string), invoiceIds (array of strings), amount (number), date (timestamp), mode (string), referenceNo (string), notes (string)
+    //
+    // Collection: expenses
+    // Fields: date (timestamp), category (string), amount (number), description (string)
+    //
+    // Collection: settings
+    // Fields: firmName (string), firmGstin (string), firmAddress (string), stateCode (string), defaultGstRate (number)
+    //
+    // Collection: stock_movements
+    // Fields: itemId (string), type (string), quantity (number), date (timestamp), reason (string), referenceId (string)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "rajvasoya06@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidItem(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.category in ["Raw Material", "Finished Good"] &&
+             data.unit is string && data.unit.size() > 0 && data.unit.size() < 50 &&
+             data.currentStock is number &&
+             (data.purchaseCost == null || data.purchaseCost is number) &&
+             (data.sellingPrice == null || data.sellingPrice is number) &&
+             (data.minStockAlert == null || data.minStockAlert is number);
+    }
+
+    function isValidCustomer(data) {
+      return data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.phone is string && data.phone.size() >= 10 && data.phone.size() <= 15 &&
+             (data.gstin == null || data.gstin == "" || (data.gstin is string && data.gstin.size() == 15)) &&
+             (data.creditLimit == null || data.creditLimit is number) &&
+             (data.creditPeriod == null || data.creditPeriod is number) &&
+             (data.totalOutstanding == null || data.totalOutstanding is number);
+    }
+
+    function isValidInvoice(data) {
+      return data.invoiceNumber is string &&
+             data.customerName is string && data.customerName.size() > 0 &&
+             data.totalAmount is number &&
+             data.status in ["Paid", "Partial", "Unpaid", "Cancelled"];
+    }
+
+    function isValidPayment(data) {
+      return data.customerName is string && data.customerName.size() > 0 &&
+             data.amount is number &&
+             data.mode in ["Cash", "Bank Transfer", "UPI", "Cheque"];
+    }
+
+    function isValidExpense(data) {
+      return data.category is string &&
+             data.amount is number;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && request.auth.uid == userId && 
+                    hasOnlyAllowedFields(['name', 'email', 'role', 'photoURL']) &&
+                    (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && request.auth.uid == userId && 
+                    hasOnlyAllowedFields(['name', 'email', 'role', 'photoURL']) &&
+                    (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /items/{itemId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidItem(request.resource.data);
+      allow update: if isAuthenticated() && isValidItem(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidCustomer(request.resource.data);
+      allow update: if isAuthenticated() && isValidCustomer(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidInvoice(request.resource.data);
+      allow update: if isAuthenticated() && isValidInvoice(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidPayment(request.resource.data);
+      allow update: if isAuthenticated() && isValidPayment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidExpense(request.resource.data);
+      allow update: if isAuthenticated() && isValidExpense(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
+    match /stock_movements/{movementId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated();
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+  }
+}

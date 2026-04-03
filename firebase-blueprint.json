@@ -1,0 +1,130 @@
+{
+  "entities": {
+    "Item": {
+      "title": "Inventory Item",
+      "description": "Represents a raw material or finished good in the warehouse.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the item" },
+        "category": { "type": "string", "enum": ["Raw Material", "Finished Good"], "description": "Category of the item" },
+        "unit": { "type": "string", "enum": ["kg", "meter", "roll", "bundle", "piece"], "description": "Unit of measurement" },
+        "currentStock": { "type": "number", "description": "Current quantity in stock" },
+        "purchaseCost": { "type": "number", "description": "Cost per unit for raw materials" },
+        "sellingPrice": { "type": "number", "description": "Default selling price per unit for finished goods" },
+        "minStockAlert": { "type": "number", "description": "Threshold for low stock alerts" },
+        "lastUpdated": { "type": "string", "format": "date-time", "description": "Last time the stock was updated" }
+      },
+      "required": ["name", "category", "unit", "currentStock"]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Wholesale customer details.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Business or owner name" },
+        "phone": { "type": "string", "description": "10-digit mobile number" },
+        "address": { "type": "string", "description": "Physical address" },
+        "gstin": { "type": "string", "description": "15-digit GSTIN" },
+        "creditLimit": { "type": "number", "description": "Maximum allowed outstanding balance" },
+        "creditPeriod": { "type": "number", "description": "Days before payment is considered overdue" },
+        "totalOutstanding": { "type": "number", "description": "Calculated total pending amount" }
+      },
+      "required": ["name", "phone"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Sales invoice record.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "description": "Sequential invoice ID (INV-YYYY-XXXX)" },
+        "date": { "type": "string", "format": "date", "description": "Invoice date" },
+        "customerId": { "type": "string", "description": "Reference to the customer" },
+        "customerName": { "type": "string", "description": "Denormalized customer name" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "itemId": { "type": "string" },
+              "name": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unitPrice": { "type": "number" },
+              "gstRate": { "type": "number" },
+              "amount": { "type": "number" }
+            }
+          }
+        },
+        "gstEnabled": { "type": "boolean", "description": "Whether GST was applied" },
+        "gstType": { "type": "string", "enum": ["CGST+SGST", "IGST"], "description": "GST calculation type" },
+        "subtotal": { "type": "number" },
+        "totalGst": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "status": { "type": "string", "enum": ["Paid", "Partial", "Unpaid", "Cancelled"] },
+        "paymentType": { "type": "string", "enum": ["Immediate", "Credit"] }
+      },
+      "required": ["invoiceNumber", "date", "customerId", "totalAmount", "status"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Record of payment received from a customer.",
+      "type": "object",
+      "properties": {
+        "customerId": { "type": "string" },
+        "invoiceIds": { "type": "array", "items": { "type": "string" } },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date" },
+        "mode": { "type": "string", "enum": ["Cash", "Bank Transfer", "UPI", "Cheque"] },
+        "referenceNo": { "type": "string" },
+        "notes": { "type": "string" }
+      },
+      "required": ["customerId", "amount", "date", "mode"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Daily business expense log.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "format": "date" },
+        "category": { "type": "string" },
+        "amount": { "type": "number" },
+        "description": { "type": "string" }
+      },
+      "required": ["date", "category", "amount"]
+    },
+    "Settings": {
+      "title": "Firm Settings",
+      "description": "Global configuration and firm details.",
+      "type": "object",
+      "properties": {
+        "firmName": { "type": "string" },
+        "firmGstin": { "type": "string" },
+        "firmAddress": { "type": "string" },
+        "stateCode": { "type": "string" },
+        "defaultGstRate": { "type": "number" }
+      }
+    },
+    "StockMovement": {
+      "title": "Stock Movement",
+      "description": "Log of inventory changes.",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "type": { "type": "string", "enum": ["Purchase", "Production", "Sale", "Adjustment"] },
+        "quantity": { "type": "number", "description": "Positive for additions, negative for deductions" },
+        "date": { "type": "string", "format": "date-time" },
+        "reason": { "type": "string" },
+        "referenceId": { "type": "string", "description": "Invoice ID or Purchase ID" }
+      }
+    }
+  },
+  "firestore": {
+    "/items": { "schema": "Item", "description": "Inventory items" },
+    "/customers": { "schema": "Customer", "description": "Customer database" },
+    "/invoices": { "schema": "Invoice", "description": "Sales invoices" },
+    "/payments": { "schema": "Payment", "description": "Customer payments" },
+    "/expenses": { "schema": "Expense", "description": "Business expenses" },
+    "/settings": { "schema": "Settings", "description": "Firm configuration" },
+    "/stock_movements": { "schema": "StockMovement", "description": "Inventory history" }
+  }
+}
