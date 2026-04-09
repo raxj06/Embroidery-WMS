@@ -6,53 +6,37 @@ import { Table, TableRow, TableCell } from "../components/ui/Table";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Badge } from "../components/ui";
 import { formatCurrency } from "../lib/utils";
-import { db, collection, onSnapshot, handleFirestoreError, OperationType } from "../firebase";
 import { createDocument, updateDocument, deleteDocument } from "../lib/firestore";
+import { useCustomers } from "../lib/customer-hooks";
+import { useInvoices } from "../lib/billing-hooks";
+import { Customer } from "../types";
 import Modal from "../components/ui/Modal";
 import { FormGroup } from "../components/ui/FormGroup";
 
-interface Customer {
-  id: string;
-  name: string;
-  phone: string;
-  address: string;
-  gstin?: string;
-  totalOutstanding: number;
-  creditLimit: number;
-  creditPeriod: number;
-}
-
 export default function Customers() {
-  const [customers, setCustomers] = useState<Customer[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: customers = [], loading: customersLoading } = useCustomers();
+  const { data: allInvoices = [], loading: invoicesLoading } = useInvoices();
+  const loading = customersLoading || invoicesLoading;
+  
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
-  const [formData, setFormData] = useState<Partial<Customer>>({
+  const [editingCustomer, setEditingCustomer] = useState<any | null>(null);
+  const [formData, setFormData] = useState<any>({
     name: "",
     phone: "",
     address: "",
     gstin: "",
-    totalOutstanding: 0,
-    creditLimit: 50000,
-    creditPeriod: 30
+    total_outstanding: 0,
+    credit_limit: 50000,
+    credit_period: 30
   });
-
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'customers'), (snap) => {
-      const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Customer[];
-      setCustomers(data);
-      setLoading(false);
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'customers'));
-    return unsub;
-  }, []);
 
   const filteredCustomers = customers.filter(customer => 
     customer.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
     customer.phone?.includes(searchQuery)
   );
 
-  const handleOpenModal = (customer?: Customer) => {
+  const handleOpenModal = (customer?: any) => {
     if (customer) {
       setEditingCustomer(customer);
       setFormData(customer);
@@ -63,9 +47,9 @@ export default function Customers() {
         phone: "",
         address: "",
         gstin: "",
-        totalOutstanding: 0,
-        creditLimit: 50000,
-        creditPeriod: 30
+        total_outstanding: 0,
+        credit_limit: 50000,
+        credit_period: 30
       });
     }
     setIsModalOpen(true);
@@ -145,7 +129,16 @@ export default function Customers() {
             <TableCell colSpan={7} className="text-center py-8 text-slate-500">No customers found.</TableCell>
           </TableRow>
         ) : filteredCustomers.map((customer) => {
-          const isOverdue = customer.totalOutstanding > (customer.creditLimit || 0) * 0.8;
+          // Calculate dynamic outstanding balance
+          const customerInvoices = allInvoices.filter(inv => inv.customer_id === customer.id);
+          const totalOutstanding = customerInvoices.reduce((sum, inv) => {
+            if (inv.status === 'Cancelled') return sum;
+            const balance = (Number(inv.total_amount) || 0) - (Number(inv.amount_paid) || 0);
+            return sum + (balance > 0 ? balance : 0);
+          }, 0);
+
+          const isOverdue = totalOutstanding > (customer.credit_limit || 0) * 0.8;
+          
           return (
             <TableRow key={customer.id}>
               <TableCell>
@@ -167,10 +160,10 @@ export default function Customers() {
                 {customer.gstin || "N/A"}
               </TableCell>
               <TableCell className="font-bold text-[#2E4057]">
-                {formatCurrency(customer.totalOutstanding || 0)}
+                {formatCurrency(totalOutstanding)}
               </TableCell>
               <TableCell className="text-slate-500">
-                {formatCurrency(customer.creditLimit || 0)}
+                {formatCurrency(customer.credit_limit || 0)}
               </TableCell>
               <TableCell>
                 {isOverdue ? (
@@ -243,15 +236,15 @@ export default function Customers() {
             <FormGroup label="Credit Limit (₹)">
               <Input 
                 type="number"
-                value={formData.creditLimit}
-                onChange={(e) => setFormData({...formData, creditLimit: Number(e.target.value)})}
+                value={formData.credit_limit}
+                onChange={(e) => setFormData({...formData, credit_limit: Number(e.target.value)})}
               />
             </FormGroup>
             <FormGroup label="Credit Period (Days)">
               <Input 
                 type="number"
-                value={formData.creditPeriod}
-                onChange={(e) => setFormData({...formData, creditPeriod: Number(e.target.value)})}
+                value={formData.credit_period}
+                onChange={(e) => setFormData({...formData, credit_period: Number(e.target.value)})}
               />
             </FormGroup>
           </div>

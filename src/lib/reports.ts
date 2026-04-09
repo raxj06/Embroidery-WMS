@@ -16,7 +16,7 @@ export function getMonthlySales(invoices: Invoice[]) {
   
   invoices.forEach((inv) => {
     const month = new Date(inv.date).toLocaleString("default", { month: "short" });
-    salesByMonth[month] = (salesByMonth[month] || 0) + inv.totalAmount;
+    salesByMonth[month] = (salesByMonth[month] || 0) + inv.total_amount;
   });
   
   return Object.entries(salesByMonth).map(([name, amount]) => ({ name, amount }));

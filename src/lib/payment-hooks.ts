@@ -1,9 +1,8 @@
-import { useCollection, createDocument, updateDocument } from "./firestore";
+import { useCollection, createDocument, updateDocument, where, orderBy } from "./firestore";
 import { Payment } from "../types";
-import { where, orderBy } from "firebase/firestore";
 
 export function usePayments(customerId?: string) {
-  const constraints = customerId ? [where("customerId", "==", customerId), orderBy("date", "desc")] : [orderBy("date", "desc")];
+  const constraints = customerId ? [where("customer_id", "==", customerId), orderBy("date", "desc")] : [orderBy("date", "desc")];
   return useCollection<Payment>("payments", constraints);
 }
 

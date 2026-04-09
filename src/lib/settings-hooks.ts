@@ -1,26 +1,38 @@
-import { useCollection, createDocument, updateDocument, getDocument } from "./firestore";
+import { useState, useEffect } from "react";
+import { supabase } from "./supabase";
 import { Settings } from "../types";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "../firebase";
-import { useEffect, useState } from "react";
 
 export function useSettings() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const unsubscribe = onSnapshot(doc(db, "settings", "global"), (doc) => {
-      if (doc.exists()) {
-        setSettings(doc.data() as Settings);
-      }
+  const fetchSettings = async () => {
+    try {
+      // Settings is a singleton table - fetch the first (and only) row
+      const { data, error } = await supabase
+        .from('settings')
+        .select('*')
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (data) setSettings(data as Settings);
+    } catch (err) {
+      console.error("Error fetching settings:", err);
+    } finally {
       setLoading(false);
-    });
-    return unsubscribe;
+    }
+  };
+
+  useEffect(() => {
+    fetchSettings();
   }, []);
 
-  return { settings, loading };
+  const refetch = () => {
+    setLoading(true);
+    fetchSettings();
+  };
+
+  return { settings, loading, refetch };
 }
 
-export async function updateSettings(settings: Settings) {
-  return updateDocument("settings", "global", settings);
-}

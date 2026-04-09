@@ -9,12 +9,35 @@ export interface Item {
   name: string;
   category: ItemCategory;
   unit: Unit;
-  currentStock: number;
-  purchaseCost?: number;
-  sellingPrice?: number;
-  minStockAlert?: number;
-  lastUpdated: string;
+  current_stock: number;
+  purchase_cost?: number;
+  selling_price?: number;
+  min_stock_alert?: number;
+  last_updated: string;
+  supplier_id?: string;
 }
+
+export interface Supplier {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  address?: string;
+  gstin?: string;
+  total_payable: number;
+}
+
+export interface SupplierPayment {
+  id: string;
+  supplier_id: string;
+  supplier_name?: string; // Transient for UI
+  amount: number;
+  date: string;
+  mode: PaymentMode;
+  reference_no?: string;
+  notes?: string;
+}
+
 
 export interface Customer {
   id: string;
@@ -22,47 +45,50 @@ export interface Customer {
   phone: string;
   address?: string;
   gstin?: string;
-  creditLimit?: number;
-  creditPeriod?: number;
-  totalOutstanding: number;
+  credit_limit?: number;
+  credit_period?: number;
+  total_outstanding: number;
 }
 
 export interface InvoiceItem {
-  itemId: string;
-  name: string;
+  id?: string;
+  invoice_id?: string;
+  item_id: string;
+  name: string; // Transient for UI
   quantity: number;
-  unitPrice: number;
-  gstRate: number;
+  unit_price: number;
+  gst_rate: number;
   amount: number;
 }
 
 export interface Invoice {
   id: string;
-  invoiceNumber: string;
+  invoice_number: string;
   date: string;
-  customerId: string;
-  customerName: string;
+  customer_id: string;
+  customer_name?: string; // Transient for UI
   items: InvoiceItem[];
-  gstEnabled: boolean;
-  gstType: "CGST+SGST" | "IGST";
+  gst_enabled: boolean;
+  gst_rate: number;
+  gst_type: "CGST+SGST" | "IGST";
   subtotal: number;
-  totalGst: number;
-  totalAmount: number;
-  amountPaid: number;
+  discount: number;
+  total_gst: number;
+  total_amount: number;
+  amount_paid: number;
   status: InvoiceStatus;
-  paymentType: "Immediate" | "Credit";
+  payment_type: "Immediate" | "Credit";
   notes?: string;
 }
 
 export interface Payment {
   id: string;
-  customerId: string;
-  customerName: string;
-  invoiceIds: string[];
+  customer_id: string;
+  customer_name?: string; // Transient for UI
   amount: number;
   date: string;
   mode: PaymentMode;
-  referenceNo?: string;
+  reference_no?: string;
   notes?: string;
 }
 
@@ -75,19 +101,45 @@ export interface Expense {
 }
 
 export interface Settings {
-  firmName: string;
-  firmGstin: string;
-  firmAddress: string;
-  stateCode: string;
-  defaultGstRate: number;
+  id: string;
+  firm_name: string;
+  firm_gstin: string;
+  firm_address: string;
+  firm_phone?: string;
+  firm_email?: string;
+  firm_license?: string;
+  firm_logo_url?: string;
+  bank_name?: string;
+  account_no?: string;
+  ifsc_code?: string;
+  upi_id?: string;
+  state_code: string;
+  default_gst_rate: number;
 }
 
 export interface StockMovement {
   id: string;
-  itemId: string;
+  item_id: string;
   type: StockMovementType;
   quantity: number;
   date: string;
   reason?: string;
-  referenceId?: string;
+  reference_id?: string;
+  unit_price?: number;
+  supplier_id?: string;
+  bill_number?: string;
+}
+
+export interface Design {
+  id: string;
+  name: string;
+  client_id?: string;
+  file_url: string;
+  stitch_count: number;
+  color_changes: number;
+  width_mm: number;
+  height_mm: number;
+  status: 'draft' | 'pending' | 'approved';
+  created_at: string;
+  updated_at: string;
 }

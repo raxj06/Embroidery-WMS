@@ -9,12 +9,14 @@ import {
   Receipt, 
   Package
 } from "lucide-react";
+import { formatCurrency, cn } from "../lib/utils";
 import { SummaryGrid } from "../components/ui/SummaryGrid";
 import { SummaryCard } from "../components/ui/SummaryCard";
 import { QuickActionGrid } from "../components/ui/QuickActionGrid";
 import { QuickAction } from "../components/ui/QuickAction";
 import { ChartCard } from "../components/ui/ChartCard";
 import { PageHeader } from "../components/ui/PageHeader";
+import { Card } from "../components/ui";
 import { 
   BarChart, 
   Bar, 
@@ -25,63 +27,104 @@ import {
   ResponsiveContainer,
   Cell
 } from "recharts";
-import { formatCurrency } from "../lib/utils";
-import { db, collection, onSnapshot, query, limit, handleFirestoreError, OperationType } from "../firebase";
+import { useItems } from "../lib/inventory-hooks";
+import { useInvoices } from "../lib/billing-hooks";
+import { useCustomers } from "../lib/customer-hooks";
+import { usePayments } from "../lib/payment-hooks";
+import { useExpenses } from "../lib/expense-hooks";
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { data: items = [], loading: loadingItems } = useItems();
+  const { data: invoices = [], loading: loadingInvoices } = useInvoices();
+  const { data: customers = [], loading: loadingCustomers } = useCustomers();
+  const { data: payments = [], loading: loadingPayments } = usePayments();
+  const { data: expenses = [], loading: loadingExpenses } = useExpenses();
+
   const [stats, setStats] = useState({
     todaySales: 0,
     cashInHand: 0,
     outstanding: 0,
-    lowStockCount: 0
+    lowStockCount: 0,
+    monthSales: 0,
+    monthExpenses: 0,
+    netProfit: 0
   });
 
-  const [recentSales, setRecentSales] = useState<any[]>([]);
   const [topCustomers, setTopCustomers] = useState<any[]>([]);
 
   useEffect(() => {
-    // Fetch Items for low stock count
-    const unsubItems = onSnapshot(collection(db, 'items'), (snap) => {
-      const lowStock = snap.docs.filter(doc => {
-        const data = doc.data();
-        return data.currentStock <= (data.minStockAlert || 0);
-      }).length;
-      setStats(prev => ({ ...prev, lowStockCount: lowStock }));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'items'));
+    if (loadingItems || loadingInvoices || loadingCustomers || loadingPayments || loadingExpenses) return;
 
-    // Fetch Invoices for sales and outstanding
-    const unsubInvoices = onSnapshot(collection(db, 'invoices'), (snap) => {
-      let totalSales = 0;
-      let totalOutstanding = 0;
-      const today = new Date().toISOString().split('T')[0];
+    // Calculate low stock count
+    const lowStock = items.filter(item => item.current_stock <= (item.min_stock_alert || 0)).length;
+    
+    const now = new Date();
+    const today = now.toISOString().split('T')[0];
+    const firstDayOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+    
+    // Today's Stats
+    let todaySales = 0;
+    let todayPayments = 0;
+    
+    // MTD Stats
+    let monthSales = 0;
+    let monthExpenses = 0;
+    
+    // Global Stats
+    let totalOutstanding = 0;
+
+    invoices.forEach(invoice => {
+      if (invoice.status === 'Cancelled') return;
       
-      snap.docs.forEach(doc => {
-        const data = doc.data();
-        if (data.date === today) {
-          totalSales += data.totalAmount || 0;
-        }
-        totalOutstanding += (data.totalAmount || 0) - (data.amountPaid || 0);
-      });
+      const amt = invoice.total_amount || 0;
+      const paid = invoice.amount_paid || 0;
+      
+      if (invoice.date === today) {
+        todaySales += amt;
+      }
+      
+      if (invoice.date >= firstDayOfMonth) {
+        monthSales += amt;
+      }
+      
+      totalOutstanding += (amt - paid);
+    });
 
-      setStats(prev => ({ ...prev, todaySales: totalSales, outstanding: totalOutstanding }));
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'invoices'));
+    payments.forEach(payment => {
+      if (payment.date === today) {
+        todayPayments += payment.amount || 0;
+      }
+    });
 
-    // Fetch Customers for top outstanding
-    const unsubCustomers = onSnapshot(query(collection(db, 'customers'), limit(5)), (snap) => {
-      const customers = snap.docs.map(doc => ({
-        name: doc.data().name,
-        amount: doc.data().totalOutstanding || 0
-      })).sort((a, b) => b.amount - a.amount);
-      setTopCustomers(customers);
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'customers'));
+    expenses.forEach(expense => {
+      if (expense.date >= firstDayOfMonth) {
+        monthExpenses += expense.amount || 0;
+      }
+    });
 
-    return () => {
-      unsubItems();
-      unsubInvoices();
-      unsubCustomers();
-    };
-  }, []);
+    setStats({ 
+      lowStockCount: lowStock,
+      todaySales, 
+      cashInHand: todayPayments,
+      outstanding: totalOutstanding,
+      monthSales,
+      monthExpenses,
+      netProfit: monthSales - monthExpenses
+    });
+
+    // Top customers by outstanding balance
+    // In a real app, this might come from a ledger or a custom query
+    const sortedCustomers = [...customers]
+      .map(c => ({
+        name: c.name,
+        amount: c.total_outstanding || 0
+      }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+      
+    setTopCustomers(sortedCustomers);
+  }, [items, invoices, customers]);
 
   return (
     <div className="space-y-8">
@@ -96,26 +139,59 @@ export default function Dashboard() {
           value={formatCurrency(stats.todaySales)} 
           icon={TrendingUp}
           trend={{ value: "+0%", isPositive: true }}
+          onClick={() => navigate('/billing')}
         />
         <SummaryCard 
           title="Cash In Hand" 
           value={formatCurrency(stats.cashInHand)} 
           icon={Wallet}
           trend={{ value: "0%", isPositive: true }}
+          onClick={() => navigate('/payments')}
         />
         <SummaryCard 
           title="Outstanding" 
           value={formatCurrency(stats.outstanding)} 
           icon={CreditCard}
           className="border-orange-200"
+          onClick={() => navigate('/payments')}
         />
         <SummaryCard 
           title="Low Stock Items" 
           value={stats.lowStockCount.toString()} 
           icon={AlertCircle}
           className="border-red-200"
+          onClick={() => navigate('/inventory')}
         />
       </SummaryGrid>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <Card className="p-6 lg:col-span-1 border-blue-100 bg-blue-50/30">
+          <h3 className="text-sm font-semibold text-slate-500 uppercase tracking-wider mb-4">This Month Summary</h3>
+          <div className="space-y-6">
+            <div>
+              <p className="text-sm text-slate-600 mb-1">Total Sales</p>
+              <p className="text-2xl font-bold text-[#2E4057]">{formatCurrency(stats.monthSales)}</p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-600 mb-1">Total Expenses</p>
+              <p className="text-2xl font-bold text-red-600">{formatCurrency(stats.monthExpenses)}</p>
+            </div>
+            <div className="pt-4 border-t border-blue-100">
+              <p className="text-sm text-slate-600 mb-1">Net Profit</p>
+              <p className={cn(
+                "text-3xl font-black",
+                stats.netProfit >= 0 ? "text-[#048A81]" : "text-red-700"
+              )}>
+                {formatCurrency(stats.netProfit)}
+              </p>
+            </div>
+          </div>
+        </Card>
+
+        <div className="lg:col-span-2">
+          {/* Charts or other widgets can go here */}
+        </div>
+      </div>
 
       <div className="space-y-4">
         <h2 className="text-xl font-bold text-[#2E4057]">Quick Actions</h2>

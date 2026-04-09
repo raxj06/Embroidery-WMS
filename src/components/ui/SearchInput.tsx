@@ -1,6 +1,6 @@
 import React from "react";
 import { Search } from "lucide-react";
-import { Input } from "./index";
+import { Input } from "./Input";
 import { cn } from "../../lib/utils";
 
 interface SearchInputProps {

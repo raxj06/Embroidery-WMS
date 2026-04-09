@@ -1,6 +1,5 @@
-import { useCollection, createDocument, updateDocument } from "./firestore";
+import { useCollection, createDocument, updateDocument, where, orderBy } from "./firestore";
 import { Expense } from "../types";
-import { where, orderBy } from "firebase/firestore";
 
 export function useExpenses() {
   return useCollection<Expense>("expenses", [orderBy("date", "desc")]);

@@ -1,74 +1,52 @@
 import React, { useState, useEffect } from "react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Button, Input } from "../components/ui";
-import { Plus, Search, Filter, Package, History, ArrowUpRight, ArrowDownRight, MoreVertical, Trash2, Edit2 } from "lucide-react";
+import { Plus, Filter, History, ArrowUpRight, ArrowDownRight, Edit2, Trash2 } from "lucide-react";
 import { Table, TableRow, TableCell } from "../components/ui/Table";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Badge } from "../components/ui";
 import { formatCurrency, formatDate } from "../lib/utils";
-import { db, collection, onSnapshot, handleFirestoreError, OperationType } from "../firebase";
 import { createDocument, updateDocument, deleteDocument } from "../lib/firestore";
+import { useItems, useStockMovements, recordStockMovement } from "../lib/inventory-hooks";
 import Modal from "../components/ui/Modal";
 import { FormGroup } from "../components/ui/FormGroup";
 import { Select } from "../components/ui/Select";
-
-interface InventoryItem {
-  id: string;
-  name: string;
-  category: "Raw Material" | "Finished Good";
-  unit: string;
-  currentStock: number;
-  purchaseCost?: number;
-  sellingPrice?: number;
-  minStockAlert: number;
-}
+import { Item as InventoryItem } from "../types";
+import { useSuppliers } from "../lib/supplier-hooks";
+import { cn } from "../lib/utils";
 
 export default function Inventory() {
-  const [items, setItems] = useState<InventoryItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: items = [], loading: loadingItems } = useItems();
+  const { data: stockMovements = [], loading: loadingMovements } = useStockMovements();
+  const { data: suppliers = [] } = useSuppliers();
+  const loading = loadingItems || loadingMovements;
+  
   const [activeTab, setActiveTab] = useState<"all" | "raw" | "finished">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<InventoryItem | null>(null);
+  
   const [formData, setFormData] = useState<Partial<InventoryItem>>({
     name: "",
     category: "Raw Material",
     unit: "piece",
-    currentStock: 0,
-    purchaseCost: 0,
-    sellingPrice: 0,
-    minStockAlert: 5
+    current_stock: 0,
+    purchase_cost: 0,
+    selling_price: 0,
+    min_stock_alert: 5,
+    supplier_id: ""
   });
 
-  const [isStockModalOpen, setIsStockModalOpen] = useState(false);
-  const [stockFormData, setStockFormData] = useState({
-    itemId: "",
+  const [isAdjustmentModalOpen, setIsAdjustmentModalOpen] = useState(false);
+  const [adjustmentFormData, setAdjustmentFormData] = useState({
+    item_id: "",
     itemName: "",
-    type: "Purchase" as "Purchase" | "Production" | "Adjustment",
+    type: "Adjustment" as any,
     quantity: 0,
     reason: ""
   });
 
   const [isStockHistoryOpen, setIsStockHistoryOpen] = useState(false);
-  const [stockMovements, setStockMovements] = useState<any[]>([]);
-
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'items'), (snap) => {
-      const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as InventoryItem[];
-      setItems(data);
-      setLoading(false);
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'items'));
-    return unsub;
-  }, []);
-
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'stock_movements'), (snap) => {
-      const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }))
-        .sort((a: any, b: any) => b.date.localeCompare(a.date));
-      setStockMovements(data);
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'stock_movements'));
-    return unsub;
-  }, []);
 
   const filteredItems = items.filter(item => {
     const matchesSearch = item.name?.toLowerCase().includes(searchQuery.toLowerCase());
@@ -88,24 +66,25 @@ export default function Inventory() {
         name: "",
         category: "Raw Material",
         unit: "piece",
-        currentStock: 0,
-        purchaseCost: 0,
-        sellingPrice: 0,
-        minStockAlert: 5
+        current_stock: 0,
+        purchase_cost: 0,
+        selling_price: 0,
+        min_stock_alert: 5,
+        supplier_id: ""
       });
     }
     setIsModalOpen(true);
   };
 
-  const handleOpenStockModal = (item: InventoryItem) => {
-    setStockFormData({
-      itemId: item.id,
+  const handleOpenAdjustmentModal = (item: InventoryItem) => {
+    setAdjustmentFormData({
+      item_id: item.id,
       itemName: item.name,
-      type: item.category === "Raw Material" ? "Purchase" : "Production",
-      quantity: 0,
+      type: "Adjustment",
+      quantity: item.current_stock || 0,
       reason: ""
     });
-    setIsStockModalOpen(true);
+    setIsAdjustmentModalOpen(true);
   };
 
   const handleSave = async () => {
@@ -121,29 +100,20 @@ export default function Inventory() {
     }
   };
 
-  const handleStockSave = async () => {
+  const handleAdjustmentSave = async () => {
     try {
-      const item = items.find(i => i.id === stockFormData.itemId);
-      if (!item) return;
+      if (!adjustmentFormData.item_id) return;
 
-      const newStock = item.currentStock + stockFormData.quantity;
-      
-      // Update item stock
-      await updateDocument('items', item.id, { currentStock: newStock });
-      
-      // Record movement
-      await createDocument('stock_movements', {
-        itemId: item.id,
-        itemName: item.name,
-        type: stockFormData.type,
-        quantity: stockFormData.quantity,
-        date: new Date().toISOString(),
-        reason: stockFormData.reason
-      });
+      await recordStockMovement(
+        adjustmentFormData.item_id,
+        adjustmentFormData.type,
+        adjustmentFormData.quantity,
+        adjustmentFormData.reason || `${adjustmentFormData.type} update`
+      );
 
-      setIsStockModalOpen(false);
+      setIsAdjustmentModalOpen(false);
     } catch (error) {
-      console.error("Error saving stock entry:", error);
+      console.error("Error saving stock adjustment:", error);
     }
   };
 
@@ -210,7 +180,7 @@ export default function Inventory() {
         </div>
       </div>
 
-      <Table headers={["Item Name", "Category", "Stock", "Unit", "Unit Price", "Total Value", "Status", "Actions"]}>
+      <Table headers={["Item Name", "Category", "Supplier", "Stock", "Unit", "Unit Price", "Total Value", "Status", "Actions"]}>
         {loading ? (
           <TableRow>
             <TableCell colSpan={8} className="text-center py-8 text-slate-500">Loading inventory...</TableCell>
@@ -220,9 +190,9 @@ export default function Inventory() {
             <TableCell colSpan={8} className="text-center py-8 text-slate-500">No items found.</TableCell>
           </TableRow>
         ) : filteredItems.map((item) => {
-          const isLowStock = item.currentStock <= (item.minStockAlert || 0);
-          const unitPrice = item.category === "Raw Material" ? (item.purchaseCost || 0) : (item.sellingPrice || 0);
-          const totalValue = item.currentStock * unitPrice;
+          const isLowStock = item.current_stock <= (item.min_stock_alert || 0);
+          const unitPrice = item.category === "Raw Material" ? (item.purchase_cost || 0) : (item.selling_price || 0);
+          const totalValue = item.current_stock * unitPrice;
           
           return (
             <TableRow key={item.id}>
@@ -232,8 +202,11 @@ export default function Inventory() {
                   {item.category}
                 </Badge>
               </TableCell>
+              <TableCell className="text-slate-600">
+                {suppliers.find(s => s.id === item.supplier_id)?.name || "-"}
+              </TableCell>
               <TableCell className={isLowStock ? "text-red-600 font-bold" : "text-slate-700"}>
-                {item.currentStock}
+                {item.current_stock}
               </TableCell>
               <TableCell className="text-slate-500">{item.unit}</TableCell>
               <TableCell className="text-slate-600">
@@ -251,8 +224,8 @@ export default function Inventory() {
               </TableCell>
               <TableCell>
                 <div className="flex gap-2">
-                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-[#048A81]" title="Stock Entry" onClick={() => handleOpenStockModal(item)}>
-                    <ArrowUpRight size={16} />
+                  <Button variant="ghost" size="sm" className="h-8 w-8 p-0 text-[#048A81]" title="Quick Adjust" onClick={() => handleOpenAdjustmentModal(item)}>
+                    <Plus size={16} />
                   </Button>
                   <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="Edit Item" onClick={() => handleOpenModal(item)}>
                     <Edit2 size={16} />
@@ -286,6 +259,17 @@ export default function Inventory() {
               placeholder="e.g. Red Embroidery Thread"
             />
           </FormGroup>
+
+          <FormGroup label="Supplier">
+            <Select 
+              value={formData.supplier_id}
+              onChange={(e) => setFormData({...formData, supplier_id: e.target.value})}
+              options={[
+                { label: "Select Supplier", value: "" },
+                ...suppliers.map(s => ({ label: s.name, value: s.id }))
+              ]}
+            />
+          </FormGroup>
           
           <div className="grid grid-cols-2 gap-4">
             <FormGroup label="Category">
@@ -311,15 +295,15 @@ export default function Inventory() {
             <FormGroup label="Current Stock">
               <Input 
                 type="number"
-                value={formData.currentStock}
-                onChange={(e) => setFormData({...formData, currentStock: Number(e.target.value)})}
+                value={formData.current_stock}
+                onChange={(e) => setFormData({...formData, current_stock: Number(e.target.value)})}
               />
             </FormGroup>
             <FormGroup label="Min Stock Alert">
               <Input 
                 type="number"
-                value={formData.minStockAlert}
-                onChange={(e) => setFormData({...formData, minStockAlert: Number(e.target.value)})}
+                value={formData.min_stock_alert}
+                onChange={(e) => setFormData({...formData, min_stock_alert: Number(e.target.value)})}
               />
             </FormGroup>
           </div>
@@ -328,16 +312,16 @@ export default function Inventory() {
             <FormGroup label={`Purchase Cost (per ${formData.unit || 'unit'}) (₹)`}>
               <Input 
                 type="number"
-                value={formData.purchaseCost}
-                onChange={(e) => setFormData({...formData, purchaseCost: Number(e.target.value)})}
+                value={formData.purchase_cost}
+                onChange={(e) => setFormData({...formData, purchase_cost: Number(e.target.value)})}
               />
             </FormGroup>
           ) : (
             <FormGroup label={`Selling Price (per ${formData.unit || 'unit'}) (₹)`}>
               <Input 
                 type="number"
-                value={formData.sellingPrice}
-                onChange={(e) => setFormData({...formData, sellingPrice: Number(e.target.value)})}
+                value={formData.selling_price}
+                onChange={(e) => setFormData({...formData, selling_price: Number(e.target.value)})}
               />
             </FormGroup>
           )}
@@ -345,47 +329,38 @@ export default function Inventory() {
       </Modal>
 
       <Modal
-        isOpen={isStockModalOpen}
-        onClose={() => setIsStockModalOpen(false)}
-        title={`Stock Entry: ${stockFormData.itemName}`}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setIsStockModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleStockSave}>Update Stock</Button>
-          </>
-        }
+        isOpen={isAdjustmentModalOpen}
+        onClose={() => setIsAdjustmentModalOpen(false)}
+        title={`Stock Adjustment: ${adjustmentFormData.itemName}`}
       >
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <FormGroup label="Entry Type">
-              <Select 
-                value={stockFormData.type}
-                onChange={(e) => setStockFormData({...stockFormData, type: e.target.value as any})}
-                options={[
-                  { label: "Purchase (Stock In)", value: "Purchase" },
-                  { label: "Production (Stock In)", value: "Production" },
-                  { label: "Adjustment", value: "Adjustment" }
-                ]}
-              />
-            </FormGroup>
-            <FormGroup label="Quantity (Use - for Stock Out)">
-              <Input 
-                type="number"
-                value={stockFormData.quantity}
-                onChange={(e) => setStockFormData({...stockFormData, quantity: Number(e.target.value)})}
-                placeholder="e.g. 50"
-              />
-            </FormGroup>
-          </div>
-          <FormGroup label="Reason / Notes">
-            <Input 
-              value={stockFormData.reason}
-              onChange={(e) => setStockFormData({...stockFormData, reason: e.target.value})}
-              placeholder="e.g. New shipment arrived"
+          <FormGroup label="Adjustment Type">
+            <Select 
+              value={adjustmentFormData.type}
+              onChange={(e) => setAdjustmentFormData({...adjustmentFormData, type: e.target.value})}
+              options={[
+                { label: "Manual Adjustment (Set Absolute)", value: "Adjustment" },
+                { label: "Production (Add Finished Good)", value: "Production" }
+              ]}
             />
           </FormGroup>
-          <div className="p-3 bg-slate-50 rounded-lg text-sm text-slate-600">
-            Current stock will be updated from <strong>{items.find(i => i.id === stockFormData.itemId)?.currentStock}</strong> to <strong>{(items.find(i => i.id === stockFormData.itemId)?.currentStock || 0) + stockFormData.quantity}</strong>.
+          <FormGroup label={adjustmentFormData.type === 'Adjustment' ? "New Stock Level" : "Quantity Produced"}>
+            <Input 
+              type="number" 
+              value={adjustmentFormData.quantity} 
+              onChange={(e) => setAdjustmentFormData({...adjustmentFormData, quantity: parseFloat(e.target.value) || 0})}
+            />
+          </FormGroup>
+          <FormGroup label="Reason/Notes">
+            <Input 
+              placeholder="e.g. Stock count correction"
+              value={adjustmentFormData.reason} 
+              onChange={(e) => setAdjustmentFormData({...adjustmentFormData, reason: e.target.value})}
+            />
+          </FormGroup>
+          <div className="flex justify-end gap-3 mt-6">
+            <Button variant="ghost" onClick={() => setIsAdjustmentModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleAdjustmentSave}>Apply Adjustment</Button>
           </div>
         </div>
       </Modal>
@@ -401,18 +376,21 @@ export default function Inventory() {
             <div className="text-center py-8 text-slate-500">No stock movements recorded yet.</div>
           ) : (
             <div className="space-y-3">
-              {stockMovements.map((move) => (
-                <div key={move.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100 flex justify-between items-start">
-                  <div>
-                    <div className="font-bold text-slate-900">{move.itemName}</div>
-                    <div className="text-xs text-slate-500">{formatDate(move.date)} • {move.type}</div>
-                    {move.reason && <div className="text-sm text-slate-600 mt-1 italic">"{move.reason}"</div>}
+              {stockMovements.map((move) => {
+                const item = items.find(i => i.id === move.item_id);
+                return (
+                  <div key={move.id} className="p-3 bg-slate-50 rounded-lg border border-slate-100 flex justify-between items-start">
+                    <div>
+                      <div className="font-bold text-slate-900">{item?.name || 'Unknown Item'}</div>
+                      <div className="text-xs text-slate-500">{formatDate(move.date)} • {move.type}</div>
+                      {move.reason && <div className="text-sm text-slate-600 mt-1 italic">"{move.reason}"</div>}
+                    </div>
+                    <div className={`font-bold ${move.quantity > 0 ? 'text-green-600' : 'text-red-600'}`}>
+                      {move.quantity > 0 ? '+' : ''}{move.quantity}
+                    </div>
                   </div>
-                  <div className={`font-bold ${move.quantity > 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {move.quantity > 0 ? '+' : ''}{move.quantity}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

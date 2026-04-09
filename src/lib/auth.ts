@@ -1,26 +1,34 @@
-import { auth } from "../firebase";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut, User } from "firebase/auth";
+import { supabase } from "./supabase";
 import { useEffect, useState } from "react";
+import { User } from "@supabase/supabase-js";
 
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      setUser(user);
+    // Get initial session
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setUser(session?.user ?? null);
       setLoading(false);
     });
-    return unsubscribe;
+
+    // Listen for changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setLoading(false);
+    });
+
+    return () => subscription.unsubscribe();
   }, []);
 
   return { user, loading };
 }
 
 export async function login(email: string, pass: string) {
-  return signInWithEmailAndPassword(auth, email, pass);
+  return supabase.auth.signInWithPassword({ email, password: pass });
 }
 
 export async function logout() {
-  return signOut(auth);
+  return supabase.auth.signOut();
 }

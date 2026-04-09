@@ -3,8 +3,7 @@ import { usePayments } from "./payment-hooks";
 import { useExpenses } from "./expense-hooks";
 import { useItems } from "./inventory-hooks";
 import { useCustomers } from "./customer-hooks";
-import { where, orderBy } from "firebase/firestore";
-import { useCollection } from "./firestore";
+import { useCollection, where, orderBy } from "./firestore";
 import { Invoice, Payment, Expense } from "../types";
 
 export function useReportData(startDate: string, endDate: string) {

@@ -10,12 +10,12 @@ export function generateInvoicePDF(invoice: Invoice, settings: Settings) {
   // Header
   doc.setFontSize(20);
   doc.setTextColor(46, 64, 87); // #2E4057
-  doc.text(settings.firmName, 14, 20);
+  doc.text(settings.firm_name, 14, 20);
   
   doc.setFontSize(10);
   doc.setTextColor(100, 116, 139); // #64748b
-  doc.text(settings.firmAddress, 14, 28);
-  doc.text(`GSTIN: ${settings.firmGstin}`, 14, 33);
+  doc.text(settings.firm_address, 14, 28);
+  doc.text(`GSTIN: ${settings.firm_gstin}`, 14, 33);
 
   // Invoice Info
   doc.setFontSize(12);
@@ -24,7 +24,7 @@ export function generateInvoicePDF(invoice: Invoice, settings: Settings) {
   
   doc.setFontSize(10);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Invoice #: ${invoice.invoiceNumber}`, pageWidth - 50, 28);
+  doc.text(`Invoice #: ${invoice.invoice_number}`, pageWidth - 50, 28);
   doc.text(`Date: ${formatDate(invoice.date)}`, pageWidth - 50, 33);
 
   // Bill To
@@ -32,7 +32,7 @@ export function generateInvoicePDF(invoice: Invoice, settings: Settings) {
   doc.setTextColor(46, 64, 87);
   doc.text("BILL TO:", 14, 50);
   doc.setFontSize(10);
-  doc.text(invoice.customerName, 14, 56);
+  doc.text(invoice.customer_name || "", 14, 56);
   // Add customer details if available
 
   // Table
@@ -40,8 +40,8 @@ export function generateInvoicePDF(invoice: Invoice, settings: Settings) {
     index + 1,
     item.name,
     item.quantity,
-    formatCurrency(item.unitPrice),
-    `${item.gstRate}%`,
+    formatCurrency(item.unit_price),
+    `${item.gst_rate}%`,
     formatCurrency(item.amount)
   ]);
 
@@ -65,11 +65,11 @@ export function generateInvoicePDF(invoice: Invoice, settings: Settings) {
 
   // Totals
   doc.text(`Subtotal: ${formatCurrency(invoice.subtotal)}`, pageWidth - 70, finalY);
-  doc.text(`GST: ${formatCurrency(invoice.totalGst)}`, pageWidth - 70, finalY + 7);
+  doc.text(`GST: ${formatCurrency(invoice.total_gst)}`, pageWidth - 70, finalY + 7);
   
   doc.setFontSize(12);
   doc.setTextColor(46, 64, 87);
-  doc.text(`Total Amount: ${formatCurrency(invoice.totalAmount)}`, pageWidth - 70, finalY + 16);
+  doc.text(`Total Amount: ${formatCurrency(invoice.total_amount)}`, pageWidth - 70, finalY + 16);
 
   // Footer
   doc.setFontSize(9);
@@ -79,5 +79,5 @@ export function generateInvoicePDF(invoice: Invoice, settings: Settings) {
     doc.text(`Notes: ${invoice.notes}`, 14, finalY + 35);
   }
 
-  doc.save(`${invoice.invoiceNumber}.pdf`);
+  doc.save(`${invoice.invoice_number}.pdf`);
 }

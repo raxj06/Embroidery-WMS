@@ -5,12 +5,12 @@ export function calculateCurrentStock(movements: StockMovement[]) {
 }
 
 export function getLowStockItems(items: Item[]) {
-  return items.filter((item) => item.currentStock <= (item.minStockAlert || 0));
+  return items.filter((item) => item.current_stock <= (item.min_stock_alert || 0));
 }
 
 export function calculateInventoryValue(items: Item[]) {
   return items.reduce((total, item) => {
-    const cost = item.purchaseCost || 0;
-    return total + item.currentStock * cost;
+    const cost = item.purchase_cost || 0;
+    return total + item.current_stock * cost;
   }, 0);
 }

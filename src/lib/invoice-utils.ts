@@ -1,7 +1,7 @@
 import { Invoice } from "../types";
 
 export function getInvoiceNumber(invoice: Invoice) {
-  return invoice.invoiceNumber;
+  return invoice.invoice_number;
 }
 
 export function getInvoiceDate(invoice: Invoice) {
@@ -9,5 +9,5 @@ export function getInvoiceDate(invoice: Invoice) {
 }
 
 export function getInvoiceTotal(invoice: Invoice) {
-  return invoice.totalAmount;
+  return invoice.total_amount;
 }

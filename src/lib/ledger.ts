@@ -1,7 +1,7 @@
 import { Invoice, Payment } from "../types";
 
 export function calculateCustomerOutstanding(invoices: Invoice[], payments: Payment[]) {
-  const totalInvoiced = invoices.reduce((total, inv) => total + inv.totalAmount, 0);
+  const totalInvoiced = invoices.reduce((total, inv) => total + inv.total_amount, 0);
   const totalPaid = payments.reduce((total, pay) => total + pay.amount, 0);
   return totalInvoiced - totalPaid;
 }
@@ -18,7 +18,7 @@ export function getAgeingReport(invoices: Invoice[]) {
   invoices.forEach((inv) => {
     const invDate = new Date(inv.date);
     const diffDays = Math.floor((today.getTime() - invDate.getTime()) / (1000 * 3600 * 24));
-    const balance = inv.totalAmount - inv.amountPaid;
+    const balance = inv.total_amount - inv.amount_paid;
 
     if (balance > 0) {
       if (diffDays <= 30) report["0-30"] += balance;

@@ -1,24 +1,17 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { PageHeader } from "../components/ui/PageHeader";
 import { Button, Input } from "../components/ui";
-import { Plus, Search, Filter, Wallet, History, ArrowUpRight, ArrowDownRight, MoreVertical, Coffee, Users, Truck, Zap, Wrench, PenTool, HelpCircle, Trash2, Edit2 } from "lucide-react";
+import { Plus, Filter, Wallet, History, Coffee, Users, Truck, Zap, Wrench, PenTool, HelpCircle, Trash2, Edit2 } from "lucide-react";
 import { Table, TableRow, TableCell } from "../components/ui/Table";
 import { SearchInput } from "../components/ui/SearchInput";
 import { Badge } from "../components/ui";
 import { formatCurrency, formatDate } from "../lib/utils";
-import { db, collection, onSnapshot, handleFirestoreError, OperationType } from "../firebase";
 import { createDocument, updateDocument, deleteDocument } from "../lib/firestore";
+import { useExpenses } from "../lib/expense-hooks";
 import Modal from "../components/ui/Modal";
 import { FormGroup } from "../components/ui/FormGroup";
 import { Select } from "../components/ui/Select";
-
-interface Expense {
-  id: string;
-  date: string;
-  category: string;
-  amount: number;
-  description: string;
-}
+import { Expense } from "../types";
 
 const EXPENSE_CATEGORIES = [
   "Food & Refreshments",
@@ -31,26 +24,17 @@ const EXPENSE_CATEGORIES = [
 ];
 
 export default function Expenses() {
-  const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: expenses = [], loading } = useExpenses();
+  
   const [searchQuery, setSearchQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
-  const [formData, setFormData] = useState<Partial<Expense>>({
+  const [editingExpense, setEditingExpense] = useState<any | null>(null);
+  const [formData, setFormData] = useState<any>({
     date: new Date().toISOString().split('T')[0],
     category: "Food & Refreshments",
     amount: 0,
     description: ""
   });
-
-  useEffect(() => {
-    const unsub = onSnapshot(collection(db, 'expenses'), (snap) => {
-      const data = snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as Expense[];
-      setExpenses(data.sort((a, b) => b.date.localeCompare(a.date)));
-      setLoading(false);
-    }, (err) => handleFirestoreError(err, OperationType.LIST, 'expenses'));
-    return unsub;
-  }, []);
 
   const filteredExpenses = expenses.filter(expense => 
     expense.category?.toLowerCase().includes(searchQuery.toLowerCase()) ||

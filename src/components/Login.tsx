@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Button, Card } from "./ui";
 import { LogIn, Loader2 } from "lucide-react";
-import { signInWithPopup, googleProvider, auth } from "../firebase";
+import { supabase } from "../lib/supabase";
 
 export default function Login() {
   const [isLoading, setIsLoading] = useState(false);
@@ -11,7 +11,13 @@ export default function Login() {
     setIsLoading(true);
     setError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
+      const { error: authError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: window.location.origin
+        }
+      });
+      if (authError) throw authError;
     } catch (err: any) {
       setError(err.message || "Failed to sign in with Google");
       console.error("Login Error:", err);

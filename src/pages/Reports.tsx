@@ -14,16 +14,23 @@ import {
 } from "lucide-react";
 import { DateRangePicker } from "../components/ui/DateRangePicker";
 import { SectionHeader } from "../components/ui/SectionHeader";
+import { FormGroup } from "../components/ui/FormGroup";
+import { Select } from "../components/ui/Select";
 
 const reports = [
-  { id: "pl", name: "P&L Statement", description: "Revenue − COGS − Expenses = Net Profit", icon: TrendingUp },
-  { id: "cashflow", name: "Cash Flow Statement", description: "Cash in vs Cash out summary", icon: Wallet },
-  { id: "sales", name: "Sales Summary", description: "Total sales, GST collected, invoice count", icon: BarChart3 },
-  { id: "register", name: "Sales Register", description: "Itemised invoice list for accountant", icon: TableIcon },
-  { id: "outstanding", name: "Outstanding Payments", description: "Unpaid invoices with ageing", icon: CreditCard },
-  { id: "inventory", name: "Inventory Stock Report", description: "Current stock levels and valuation", icon: Package },
-  { id: "gst", name: "GST Report", description: "Tax collected grouped by rate", icon: FileText },
-  { id: "expenses", name: "Expense Summary", description: "Category-wise expense totals", icon: Wallet },
+  { id: "sales_summary", name: "Sales Summary", description: "MTD/YTD sales, GST collected, invoice count", icon: BarChart3 },
+  { id: "customer_ledger", name: "Customer Ledger", description: "Detailed transaction history per customer", icon: FileText },
+  { id: "stock_status", name: "Stock Status", description: "Current inventory levels and reorder points", icon: Package },
+  { id: "low_stock", name: "Low Stock Alert", description: "Items below minimum required levels", icon: Package },
+  { id: "expense_analysis", name: "Expense Analysis", description: "Category-wise spend on electricity, labor, materials", icon: Wallet },
+  { id: "outstanding", name: "Outstanding Payments", description: "Ageing report of unpaid invoices", icon: CreditCard },
+  { id: "gst_report", name: "GST Report (R1/R2)", description: "Tax input & output summary for filing", icon: FileText },
+  { id: "profit_loss", name: "Monthly Net Profit", description: "Sales minus (Expenses + COGS)", icon: TrendingUp },
+  { id: "purchase_history", name: "Purchase History", description: "Raw material procurement log", icon: TableIcon },
+  { id: "production_efficiency", name: "Production Efficiency", description: "Output vs Target analysis", icon: BarChart3 },
+  { id: "dead_stock", name: "Dead Stock", description: "Items with no movement in 90+ days", icon: Package },
+  { id: "top_customers", name: "Top Customers", description: "Ranking by sales volume and payment consistency", icon: TrendingUp },
+  { id: "cash_flow", name: "Daily Cash Flow", description: "Daily opening, inwards, outwards, and closing cash", icon: Wallet },
 ];
 
 export default function Reports() {
@@ -37,22 +44,46 @@ export default function Reports() {
         description="Generate and download comprehensive business reports in PDF or CSV."
       />
 
-      <Card className="p-6">
-        <SectionHeader title="Select Date Range" />
-        <div className="flex flex-col md:flex-row items-end gap-6">
-          <DateRangePicker 
-            startDate={startDate}
-            endDate={endDate}
-            onStartDateChange={setStartDate}
-            onEndDateChange={setEndDate}
-          />
-          <div className="flex gap-2 w-full md:w-auto">
-            <Button variant="outline" className="flex-1 md:flex-none">
-              Last 7 Days
-            </Button>
-            <Button variant="outline" className="flex-1 md:flex-none">
-              This Month
-            </Button>
+      <Card className="p-6 border-[#2E4057]/10 bg-slate-50/50">
+        <div className="flex flex-col lg:flex-row items-end justify-between gap-6">
+          <div className="flex-1 w-full">
+            <SectionHeader title="Report Configuration" className="mb-4" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+              <DateRangePicker 
+                startDate={startDate}
+                endDate={endDate}
+                onStartDateChange={setStartDate}
+                onEndDateChange={setEndDate}
+              />
+              <div className="flex gap-2 h-10">
+                <Button variant="outline" className="flex-1 text-xs" onClick={() => {
+                  const today = new Date();
+                  const lastWeek = new Date(today.getTime() - 7 * 24 * 60 * 60 * 1000);
+                  setStartDate(lastWeek.toISOString().split('T')[0]);
+                  setEndDate(today.toISOString().split('T')[0]);
+                }}>
+                  Last 7 Days
+                </Button>
+                <Button variant="outline" className="flex-1 text-xs" onClick={() => {
+                  const today = new Date();
+                  const firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+                  setStartDate(firstDay.toISOString().split('T')[0]);
+                  setEndDate(today.toISOString().split('T')[0]);
+                }}>
+                  This Month
+                </Button>
+              </div>
+            </div>
+          </div>
+          <div className="w-full lg:w-72">
+            <FormGroup label="Category" className="mb-0">
+              <Select options={[
+                { label: "All Categories", value: "All" },
+                { label: "Financial", value: "Financial" },
+                { label: "Inventory", value: "Inventory" },
+                { label: "Taxation", value: "Taxation" }
+              ]} />
+            </FormGroup>
           </div>
         </div>
       </Card>

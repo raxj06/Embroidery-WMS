@@ -1,7 +1,7 @@
 import { Invoice, Expense } from "../types";
 
 export function getReportSales(invoices: Invoice[]) {
-  return invoices.reduce((total, inv) => total + inv.totalAmount, 0);
+  return invoices.reduce((total, inv) => total + inv.total_amount, 0);
 }
 
 export function getReportExpenses(expenses: Expense[]) {
